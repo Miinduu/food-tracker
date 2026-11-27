@@ -37,11 +37,12 @@ To change the schema, add a new migration (`npx supabase migration new <name>`) 
      - **Enable RLS on new tables automatically**: a safety net. The migrations already turn on row level security for every table.
    - **GitHub:** connect this repo.
    - Keep the default **Postgres** type.
-2. **Check the GitHub integration** under **Project Settings > Integrations > GitHub Integration**:
-   - **Deploy to production** is on, and the production branch is `main`.
-   - If it asks for the Supabase directory, give the repo root, which is the folder that contains `supabase/`.
-   - Turn off any automatic preview branches for pull requests. They're billed by the hour, and the spending cap doesn't cover them.
-3. **Push to `main`.** Supabase applies the migration, and the tables (`meals`, `meal_logs` and the others) then appear in the **Table Editor**. Your auth settings in the dashboard are not changed by pushes.
+2. **Set up the GitHub integration** under **Project Settings > Integrations > GitHub Integration**:
+   - **Working directory:** `.` (the repo root, which contains the `supabase/` folder).
+   - **Deploy to production:** on, with **Production branch name** `main`. It's off by default, and without it pushes deploy nothing.
+   - **Automatic branching:** leave it off. It's Pro-plan only, and preview branches are billed by the hour.
+   - Click **Save changes**.
+3. **Push to `main`.** Supabase applies the migration, and the tables (`meals`, `meal_logs` and the others) then appear in the **Table Editor**. Deploy logs are on the **Branches** page, under the `main` branch. Your auth settings in the dashboard are not changed by pushes.
 4. **Set up sign-in** in the dashboard, under **Authentication**:
    - **Sign In / Providers:** turn off **Allow new users to sign up**. Accounts are added by hand, and the app never creates them.
    - **Users:** **Add user > Create new user** with your email, and tick **Auto Confirm User**. You don't need to set a password.
