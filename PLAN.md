@@ -2,7 +2,7 @@
 
 A personal app for a weight-gain journey. It reminds me when to eat and what, makes logging a single tap, and keeps me consistent with forgiving streaks. It runs on my Android phone, home PC and work PC, all synced.
 
-**Status (2026-11-27):** Expo project scaffolded (SDK 58, Expo Router, TypeScript) with placeholder Today / Plan / Meals / Weight tabs. No features or backend yet.
+**Status (2026-11-27):** Expo project scaffolded (SDK 58, Expo Router, TypeScript) with placeholder Today / Plan / Meals / Weight tabs. Supabase schema, row level security and email-code sign-in are written; the hosted Supabase project isn't created yet (see README). No features yet.
 
 ## Decisions
 
@@ -18,12 +18,19 @@ A personal app for a weight-gain journey. It reminds me when to eat and what, ma
 |---|---|
 | App | Expo (React Native + TypeScript), Expo Router. Use a development build, not Expo Go, because of the native modules |
 | Desktop | The same Expo code exported for web and made installable as a PWA, with a hand-written service worker for Web Push |
-| Backend | Supabase: Postgres, Auth (magic link), Row Level Security, Realtime, Edge Functions, pg_cron |
+| Backend | Supabase: Postgres, Auth (one-time code by email), Row Level Security, Realtime, Edge Functions, pg_cron |
+| Database changes | SQL migrations in `supabase/migrations/`, applied by Supabase's GitHub integration on every push to `main` (no preview branches). Table access comes from the project's automatic grants; every table has RLS |
 | Android push | Firebase Cloud Messaging (FCM) |
 | Desktop push | Web Push (VAPID) |
 | Android extras | `react-native-android-widget` (home screen widget), `react-native-health-connect` (weight from smart-scale apps) |
 | Builds | Build locally with `npx expo run:android` and install the APK directly (no Play Store). Add EAS Update later for over-the-air updates |
 | Web hosting | Cloudflare Pages or Vercel (free tier) |
+
+### Sign-in
+
+- **A 6-digit code sent by email, not a magic link.** A link signs in whichever device opens the email; a code can be read on the phone and typed on the work PC. On web, the email's link still works too.
+- **Accounts are created in the Supabase dashboard only.** Public sign-ups are turned off and the app never creates accounts (`shouldCreateUser: false`).
+- **Signing out affects only that device**, not the others.
 
 ### Architecture
 
@@ -88,17 +95,20 @@ Work PC ─┴── same code, as a web app ───┘        │
 - Health Connect weight import (moves into the MVP if I have a smart scale)
 - Lift tracking
 
-## Data model (draft)
+## Data model
 
-Every table has `user_id uuid default auth.uid()` and an RLS policy of `user_id = auth.uid()`.
+Defined in `supabase/migrations/`. Every table has `user_id uuid default auth.uid()` and an RLS policy of `user_id = auth.uid()`. References between tables include `user_id`, so rows can only point at the same user's rows.
 
-- `meals`: name, kcal, protein_g, notes
-- `plan_slots`: day type (workday/weekend) or weekday, time, meal_id
-- `meal_logs`: slot, meal, eaten_at, portion (1.0 / 0.5), swapped_meal_id
-- `weigh_ins`: date, kg, source (manual / health_connect)
-- `devices`: platform, push token or subscription, notification windows
-- `streak_freezes`: earned_at, used_on
-- Daily totals and streaks are computed with SQL views or functions.
+- `profiles`: time zone (set from the device, used for reminder times) and which weekdays are workdays. Created automatically on sign-up.
+- `targets`: daily kcal and protein targets, each with an `effective_from` date, so past days are judged against the target that applied then.
+- `meals`: name, kcal, protein_g, notes. Archived rather than deleted, so past logs keep their meal.
+- `plan_slots`: either a day type (workday/weekend) or a specific weekday, plus time of day and meal. Weekday-specific slots replace that day's day-type slots.
+- `meal_logs`: the local date it counts toward, eaten_at, slot, planned meal, swapped_meal_id, portion (1.0 / 0.5). kcal and protein are snapshotted by a trigger, so editing a meal doesn't change past days. One log per slot per day.
+- `weigh_ins`: one per day: date, kg, source (manual / health_connect).
+- `devices`: name, platform, FCM token or Web Push subscription, notification window (days plus from/until time).
+- `streak_freezes`: earned_on, used_on.
+- `daily_totals` (view): kcal and protein per day against that day's target, and whether the day counts toward the streak (≥90% of the calorie target).
+- Still to add: reminder bookkeeping (sent / nudged) with the reminders work, and the streak calculation with the Today screen.
 
 ## Open questions
 

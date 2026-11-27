@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/ui": "~58.0.30",
+    "@supabase/supabase-js": "^2.119.2",
     "expo": "~58.1.0",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.22",
@@ -14,6 +15,7 @@
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.33",
     "expo-splash-screen": "~58.0.15",
+    "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.5",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
@@ -32,6 +34,7 @@
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "supabase": "^3.4.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -39,7 +42,9 @@
     "android": "expo run:android",
     "web": "expo start --web",
     "lint": "expo lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:push": "supabase db push",
+    "db:types": "supabase gen types typescript --linked --schema public > src/lib/database.types.ts"
   },
   "private": true
 }

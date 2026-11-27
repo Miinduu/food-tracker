@@ -47,17 +47,25 @@ export function Screen({ title, subtitle, children }: ScreenProps) {
   );
 }
 
+export function Card({ children }: { children?: ReactNode }) {
+  return (
+    <ThemedView type="backgroundElement" style={styles.card}>
+      {children}
+    </ThemedView>
+  );
+}
+
 /** Placeholder card listing what a screen will contain once it is built. */
 export function ComingSoon({ items }: { items: string[] }) {
   return (
-    <ThemedView type="backgroundElement" style={styles.card}>
+    <Card>
       <ThemedText type="smallBold">Not built yet</ThemedText>
       {items.map((item) => (
         <ThemedText key={item} type="small" themeColor="textSecondary">
           {'•'} {item}
         </ThemedText>
       ))}
-    </ThemedView>
+    </Card>
   );
 }
 
