@@ -2,7 +2,7 @@
 
 A personal app for a weight-gain journey. It reminds me when to eat and what, makes logging a single tap, and keeps me consistent with forgiving streaks. It runs on my Android phone, home PC and work PC, all synced.
 
-**Status (2026-11-27):** Expo project scaffolded (SDK 58, Expo Router, TypeScript) with placeholder Today / Plan / Meals / Weight tabs. Supabase schema, row level security and email-code sign-in are written; the hosted Supabase project isn't created yet (see README). No features yet.
+**Status (2026-11-27):** Expo project scaffolded (SDK 58, Expo Router, TypeScript) with placeholder Today / Plan / Meals / Weight tabs. Supabase project live: schema, row level security and magic-link sign-in. A real sign-in hasn't been confirmed yet on web, and Android hasn't been tried (no dev build yet). No features yet.
 
 ## Decisions
 
@@ -18,7 +18,7 @@ A personal app for a weight-gain journey. It reminds me when to eat and what, ma
 |---|---|
 | App | Expo (React Native + TypeScript), Expo Router. Use a development build, not Expo Go, because of the native modules |
 | Desktop | The same Expo code exported for web and made installable as a PWA, with a hand-written service worker for Web Push |
-| Backend | Supabase: Postgres, Auth (one-time code by email), Row Level Security, Realtime, Edge Functions, pg_cron |
+| Backend | Supabase: Postgres, Auth (magic link by email), Row Level Security, Realtime, Edge Functions, pg_cron |
 | Database changes | SQL migrations in `supabase/migrations/`, applied by Supabase's GitHub integration on every push to `main` (no preview branches). Table access comes from the project's automatic grants; every table has RLS |
 | Android push | Firebase Cloud Messaging (FCM) |
 | Desktop push | Web Push (VAPID) |
@@ -28,7 +28,8 @@ A personal app for a weight-gain journey. It reminds me when to eat and what, ma
 
 ### Sign-in
 
-- **A 6-digit code sent by email, not a magic link.** A link signs in whichever device opens the email; a code can be read on the phone and typed on the work PC. On web, the email's link still works too.
+- **A magic link by email.** Opening the link signs in the device it's opened on: on Android it opens the app (`foodtracker://sign-in`, which must be in Supabase's Redirect URLs), and on a PC it opens the web app in the default browser. Each device signs in once, and the session then refreshes itself.
+- **Why not a code:** a code could be read on the phone and typed on the work PC. But Supabase's built-in email sender doesn't allow editing the email, and its default email has only the link. Switching to a code needs custom SMTP (e.g. a Gmail app password), which also lifts the built-in sender's few-emails-per-hour limit. Revisit if opening the email on each device becomes a problem.
 - **Accounts are created in the Supabase dashboard only.** Public sign-ups are turned off and the app never creates accounts (`shouldCreateUser: false`).
 - **Signing out affects only that device**, not the others.
 

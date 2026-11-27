@@ -1,15 +1,15 @@
 import { isAuthRetryableFetchError, type AuthError } from '@supabase/supabase-js';
+import * as Linking from 'expo-linking';
 import { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { Platform, ScrollView, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
+import { useSession } from '@/lib/session';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-
-type Step = 'email' | 'code';
 
 function describeError(error: AuthError) {
   if (isAuthRetryableFetchError(error)) {
@@ -21,16 +21,19 @@ function describeError(error: AuthError) {
   return error.message;
 }
 
-// Sign-in is by a one-time code sent by email, so the email can be opened on
-// any device (e.g. the phone) while signing in on another (e.g. the work PC).
+// Sign-in is by a link sent by email. Opening the link on a device signs in
+// that device: on Android the link opens the app (foodtracker://sign-in), on
+// a computer it opens the web app in the default browser.
 export default function SignInScreen() {
-  const [step, setStep] = useState<Step>('email');
+  const { linkError } = useSession();
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // An error from an earlier link stops showing once a new link is requested.
+  const [linkErrorDismissed, setLinkErrorDismissed] = useState(false);
 
-  async function sendCode() {
+  async function sendLink() {
     const address = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+$/.test(address)) {
       setError('Enter your email address.');
@@ -38,10 +41,16 @@ export default function SignInScreen() {
     }
     setBusy(true);
     setError(null);
+    setLinkErrorDismissed(true);
     const { error } = await supabase.auth.signInWithOtp({
       email: address,
-      // Accounts are created in the Supabase dashboard, not from the app.
-      options: { shouldCreateUser: false },
+      options: {
+        // Accounts are created in the Supabase dashboard, not from the app.
+        shouldCreateUser: false,
+        // Where the link returns to: foodtracker://sign-in on Android, this
+        // site's /sign-in on web. Must be allowed in Supabase's URL settings.
+        emailRedirectTo: Linking.createURL('sign-in'),
+      },
     });
     setBusy(false);
     if (error) {
@@ -49,23 +58,10 @@ export default function SignInScreen() {
       return;
     }
     setEmail(address);
-    setCode('');
-    setStep('code');
+    setSentTo(address);
   }
 
-  async function verifyCode() {
-    const token = code.replace(/\s/g, '');
-    if (!/^\d{6,10}$/.test(token)) {
-      setError('Enter the code from the email.');
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
-    // On success the session listener switches to the app.
-    setBusy(false);
-    if (error) setError(describeError(error));
-  }
+  const shownError = error ?? (linkErrorDismissed ? null : linkError);
 
   return (
     <ScrollView
@@ -76,9 +72,7 @@ export default function SignInScreen() {
         <ThemedView style={styles.header}>
           <ThemedText type="subtitle">Food Tracker</ThemedText>
           <ThemedText themeColor="textSecondary">
-            {step === 'email'
-              ? 'Sign in with a code sent to your email.'
-              : `Enter the code sent to ${email}.`}
+            {sentTo ? 'Check your email.' : 'Sign in with a link sent to your email.'}
           </ThemedText>
         </ThemedView>
 
@@ -90,13 +84,34 @@ export default function SignInScreen() {
               restart the dev server.
             </ThemedText>
           </ThemedView>
-        ) : step === 'email' ? (
+        ) : sentTo ? (
+          <ThemedView style={styles.form}>
+            <ThemedView type="backgroundElement" style={styles.notice}>
+              <ThemedText type="smallBold">We sent a sign-in link to {sentTo}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {Platform.OS === 'web'
+                  ? 'Open it on this computer. It opens Food Tracker in your default browser and signs you in there.'
+                  : 'Open it on this phone. It opens Food Tracker and signs you in.'}
+              </ThemedText>
+            </ThemedView>
+            <Button title="Send a new link" onPress={sendLink} busy={busy} />
+            <Button
+              title="Use a different email"
+              variant="secondary"
+              disabled={busy}
+              onPress={() => {
+                setSentTo(null);
+                setError(null);
+              }}
+            />
+          </ThemedView>
+        ) : (
           <ThemedView style={styles.form}>
             <TextField
               label="Email"
               value={email}
               onChangeText={setEmail}
-              onSubmitEditing={sendCode}
+              onSubmitEditing={sendLink}
               placeholder="you@example.com"
               autoCapitalize="none"
               autoComplete="email"
@@ -106,41 +121,13 @@ export default function SignInScreen() {
               returnKeyType="send"
               autoFocus
             />
-            <Button title="Send code" onPress={sendCode} busy={busy} />
-          </ThemedView>
-        ) : (
-          <ThemedView style={styles.form}>
-            <TextField
-              label="Code"
-              value={code}
-              onChangeText={setCode}
-              onSubmitEditing={verifyCode}
-              placeholder="123456"
-              autoComplete="one-time-code"
-              textContentType="oneTimeCode"
-              inputMode="numeric"
-              keyboardType="number-pad"
-              maxLength={10}
-              returnKeyType="done"
-              autoFocus
-            />
-            <Button title="Sign in" onPress={verifyCode} busy={busy} />
-            <Button title="Send a new code" variant="secondary" onPress={sendCode} disabled={busy} />
-            <Button
-              title="Use a different email"
-              variant="secondary"
-              disabled={busy}
-              onPress={() => {
-                setStep('email');
-                setError(null);
-              }}
-            />
+            <Button title="Email me a sign-in link" onPress={sendLink} busy={busy} />
           </ThemedView>
         )}
 
-        {error ? (
+        {shownError ? (
           <ThemedText type="small" style={styles.error} accessibilityRole="alert">
-            {error}
+            {shownError}
           </ThemedText>
         ) : null}
       </ThemedView>

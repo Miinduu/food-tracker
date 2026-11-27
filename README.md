@@ -46,12 +46,13 @@ To change the schema, add a new migration (`npx supabase migration new <name>`) 
 4. **Set up sign-in** in the dashboard, under **Authentication**:
    - **Sign In / Providers:** turn off **Allow new users to sign up**. Accounts are added by hand, and the app never creates them.
    - **Users:** **Add user > Create new user** with your email, and tick **Auto Confirm User**. You don't need to set a password.
-   - **Email Templates > Magic Link:** add the code to the email body, e.g. `<p>Your sign-in code: {{ .Token }}</p>`. The app asks for this code.
-   - **URL Configuration:** set **Site URL** to `http://localhost:8081` for now, so the link in the email also works for the web app during development.
+   - **URL Configuration:**
+     - **Site URL:** `http://localhost:8081` for now, so the link in the email opens the web app during development. Once the web app is deployed, change it to that address.
+     - **Redirect URLs:** add `foodtracker://**`, so the link in the email can open the Android app.
 5. **Connect the app:** copy `.env.example` to `.env.local` and fill in the project URL and the **publishable** key from **Project Settings > API Keys**. Never put the secret key in the app.
-6. **Sign in:** restart the dev server (`npm run web`) and sign in with your email and the code from the email.
+6. **Sign in:** restart the dev server (`npm run web`), enter your email, then open the link from the email **on the device you're signing in**. On a computer it opens the web app in your default browser; on the phone it opens the app. Each device signs in once and then stays signed in.
 
-The built-in email sender only allows a few emails per hour, which is enough for one person. A code expires after an hour.
+The built-in email sender only allows a few emails per hour, which is enough for one person. A link expires after an hour and works once. The email templates can't be edited without custom SMTP, so the email has a link but no code to type in.
 
 ### Linking the CLI (for `db:types` and `db:push`)
 
